@@ -1,0 +1,1410 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestion Complète de Facturation Multi-Devises</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.5/JsBarcode.all.min.js"></script>
+    <style>
+        :root {
+            --primary: #3b82f6;
+            --primary-dark: #2563eb;
+            --secondary: #64748b;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --light: #f8fafc;
+            --dark: #1e293b;
+            --gray-100: #f1f5f9;
+            --gray-200: #e2e8f0;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background-color: var(--gray-100);
+            color: var(--dark);
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        header {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: white;
+            padding: 2rem 0;
+            margin-bottom: 2rem;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+        }
+        
+        header h1 {
+            text-align: center;
+            font-size: 2.5rem;
+            font-weight: 700;
+        }
+        
+        .tabs {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+        }
+        
+        .tab-btn {
+            padding: 0.75rem 1.5rem;
+            background: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            color: var(--secondary);
+        }
+        
+        .tab-btn.active {
+            background: var(--primary);
+            color: white;
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+        
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: var(--shadow);
+        }
+        
+        .card-title {
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+            color: var(--primary-dark);
+            border-bottom: 2px solid var(--gray-200);
+            padding-bottom: 0.75rem;
+        }
+        
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: var(--secondary);
+        }
+        
+        .form-control {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid var(--gray-200);
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+        
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+        
+        .item-row {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr auto;
+            gap: 10px;
+            margin-bottom: 10px;
+            align-items: center;
+        }
+        
+        .item-row input, .item-row select {
+            padding: 0.5rem;
+            border: 1px solid var(--gray-200);
+            border-radius: 6px;
+        }
+        
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background-color: var(--primary-dark);
+        }
+        
+        .btn-danger {
+            background-color: var(--danger);
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background-color: #dc2626;
+        }
+        
+        .btn-success {
+            background-color: var(--success);
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background-color: #059669;
+        }
+        
+        .btn-warning {
+            background-color: var(--warning);
+            color: white;
+        }
+        
+        .btn-warning:hover {
+            background-color: #d97706;
+        }
+        
+        .item-actions {
+            display: flex;
+            gap: 5px;
+        }
+        
+        .preview-container {
+            background: white;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            margin-top: 2rem;
+        }
+        
+        .preview-header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        
+        .preview-title {
+            font-size: 2rem;
+            color: var(--primary-dark);
+            margin-bottom: 0.5rem;
+        }
+        
+        .preview-subtitle {
+            color: var(--secondary);
+            font-size: 1.1rem;
+        }
+        
+        .document-content {
+            background: white;
+            padding: 2rem;
+            border: 1px solid var(--gray-200);
+            border-radius: 8px;
+        }
+        
+        .document-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 2rem;
+        }
+        
+        .company-info h2 {
+            color: var(--primary-dark);
+            margin-bottom: 0.5rem;
+        }
+        
+        .client-info h3 {
+            margin-bottom: 0.5rem;
+            color: var(--secondary);
+        }
+        
+        .client-id {
+            background-color: var(--primary);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            margin-top: 0.5rem;
+            display: inline-block;
+        }
+        
+        .document-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 2rem 0;
+        }
+        
+        .document-table th,
+        .document-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--gray-200);
+        }
+        
+        .document-table th {
+            background-color: var(--gray-100);
+            font-weight: 600;
+            color: var(--secondary);
+        }
+        
+        .total-row {
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+        
+        .document-footer {
+            margin-top: 2rem;
+            text-align: center;
+            color: var(--secondary);
+            font-style: italic;
+        }
+        
+        .barcode-container {
+            text-align: center;
+            margin: 2rem 0;
+            padding: 1rem;
+            background-color: var(--gray-100);
+            border-radius: 8px;
+        }
+        
+        .barcode {
+            height: 50px;
+            margin: 0 auto;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 1rem;
+            margin-top: 1.5rem;
+            justify-content: center;
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        .product-list {
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 1rem;
+        }
+        
+        .product-item {
+            padding: 0.75rem;
+            border: 1px solid var(--gray-200);
+            border-radius: 6px;
+            margin-bottom: 0.5rem;
+            background-color: var(--gray-100);
+        }
+        
+        .product-item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.25rem;
+        }
+        
+        .product-actions {
+            display: flex;
+            gap: 5px;
+        }
+        
+        .search-input {
+            margin-bottom: 1rem;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            text-align: center;
+        }
+        
+        .stat-number {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 0.5rem;
+        }
+        
+        .stat-label {
+            color: var(--secondary);
+            font-size: 0.875rem;
+        }
+        
+        .table-container {
+            overflow-x: auto;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--gray-200);
+        }
+        
+        th {
+            background-color: var(--primary);
+            color: white;
+            font-weight: 600;
+        }
+        
+        tr:hover {
+            background-color: var(--gray-100);
+        }
+        
+        .status-badge {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        
+        .status-paid {
+            background-color: rgba(16, 185, 129, 0.2);
+            color: var(--success);
+        }
+        
+        .status-pending {
+            background-color: rgba(245, 158, 11, 0.2);
+            color: var(--warning);
+        }
+        
+        .status-draft {
+            background-color: rgba(100, 116, 139, 0.2);
+            color: var(--secondary);
+        }
+        
+        .currency-flag {
+            display: inline-block;
+            width: 20px;
+            height: 14px;
+            margin-right: 8px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            vertical-align: middle;
+        }
+        
+        .euro-flag {
+            background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBmaWxsPSIjMmQ1ZmI3IiBkPSJNNTA0IDQ4SDE5MnY0MTZoMzEyeiIvPjxwYXRoIGZpbGw9IiM5YmJjZGEiIGQ9Ik0wIDQ4djQxNmgyMzYuMTk1bC0xMTguMDk4LTQxNi0xMTguMDk3IDQxNnptMTE4LjA5OCA0OS4yMjRsODIuODA3IDI5MS44MjhoLTg3LjI4OGwtNzguMzI2LTI3Ny4wOTN6bTE1Mi40MTMgMC4xNjJsLTc4LjQ3IDM5MC4yMzRoODcuODE0bDgyLjgxNC0zOTAuMzk2em0xNjAuMzkgMCAwIDM5MC4yMzNoODcuODE0bDgyLjgxNC0zOTAuMzk2eiIvPjwvc3ZnPg==');
+        }
+        
+        .dollar-flag {
+            background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBmaWxsPSIjMzQ2MjJFIiBkPSJNNTA0IDQ4SDF2NDY0aDUwM3YtNDY0em0tMTIgNDQ4SDhWNDBoNDk2djQxNnptLTM5Mi00ODBjLTQ0LjE4MiAwLTgwIDM1LjgxOC04MCA4MHMzNS44MTggODAgODAgODBjNDQuMTgyIDAgODAtMzUuODE4IDgwLTgwcy0zNS44MTgtODAtODAtODB6bTAtMzJjLTYxLjg1MSAwLTExMiA1MC4xNDktMTEyIDExMnM1MC4xNDkgMTEyIDExMiAxMTJjNjEuODUxIDAgMTEyLTUwLjE0OSAxMTItMTEyczUwLjE0OS0xMTItMTEyLTExMnoiLz48cGF0aCBmaWxsPSIjRkZGMDAwIiBkPSJNMTUyIDQwMC4wMjRjMC0yNi41MS0yMS40OS00OC00OC00OGgtMzJjLTI2LjUxIDAtNDggMjEuNDktNDggNDh2MzIuMDI0YzAgMjYuNTEgMjEuNDkgNDggNDggNDhoMzJjMjYuNTEgMCA0OC0yMS40OSA0OC00OHYtMzIuMDI0em0wLTMyYzAgMjYuNTEgMjEuNDkgNDggNDggNDhoMzIuMDI0YzI2LjUxIDAgNDgtMjEuNDkgNDgtNDh2LTMyYzAtMjYuNTEtMjEuNDktNDgtNDgtNDhoLTMxLjk5M2MtMjYuNTEgMC00OC4wMDYgMjEuNDktNDguMDA2IDQ4djMxLjk5N3ptMTI4IDBjMCAyNi41MSAyMS40OSA0OCA0OCA0OGgzMi4wMjRjMjYuNTEgMCA0OC0yMS40OSA0OC00OHYtMzJjMC0yNi41MS0yMS40OS00OC00OC00OGgtMzEuOTkzYy0yNi41MSAwLTQ4LjAwNiAyMS40OS00OC4wMDYgNDh2MzEuOTk3em0wLTMyYzAgMjYuNTEgMjEuNDkgNDggNDggNDhoMzIuMDI0YzI2LjUxIDAgNDgtMjEuNDkgNDgtNDh2LTMxLjk5M2MtMTEuMDQ2IDAtMjAuNS04Ljk1NC0yMC41LTIwLjVzOS40NTQtMjAuNSAyMC41LTIwLjVoLTMyLjAyNGMtMjYuNTEgMC00OCAyMS40OS00OCA0OHYzMS45OTN6Ii8+PC9zdmc+');
+        }
+        
+        .fcfa-flag {
+            background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBmaWxsPSIjMjE0MjE2IiBkPSJNNTA0IDQ4SDE5MnY0MTZoMzEyeiIvPjxwYXRoIGZpbGw9IiM5YmJjZGEiIGQ9Ik0wIDQ4djQxNmgyMzYuMTk1bC0xMTguMDk4LTQxNi0xMTguMDk3IDQxNnptMTE4LjA5OCA0OS4yMjRsODIuODA3IDI5MS44MjhoLTg3LjI4OGwtNzguMzI2LTI3Ny4wOTN6bTE1Mi40MTMgMC4xNjJsLTc4LjQ3IDM5MC4yMzRoODcuODE0bDgyLjgxNC0zOTAuMzk2em0xNjAuMzkgMCAwIDM5MC4yMzNoODcuODE0bDgyLjgxNC0zOTAuMzk2eiIvPjwvc3ZnPg==');
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Gestion Complète de Facturation Multi-Devises</h1>
+        </header>
+        
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('facturation')">Facturation</button>
+            <button class="tab-btn" onclick="switchTab('produits')">Gestion Produits</button>
+            <button class="tab-btn" onclick="switchTab('clients')">Gestion Clients</button>
+            <button class="tab-btn" onclick="switchTab('statistiques')">Statistiques</button>
+        </div>
+        
+        <!-- Facturation Tab -->
+        <div id="facturation" class="tab-content active">
+            <div class="main-content">
+                <div class="card">
+                    <h2 class="card-title">Informations Client</h2>
+                    <div class="form-group">
+                        <label for="companyName">Société</label>
+                        <input type="text" id="companyName" class="form-control" placeholder="Nom de la société">
+                    </div>
+                    <div class="form-group">
+                        <label for="address">Adresse</label>
+                        <input type="text" id="address" class="form-control" placeholder="Adresse complète">
+                    </div>
+                    <div class="form-group">
+                        <label for="city">Ville</label>
+                        <input type="text" id="city" class="form-control" placeholder="Ville">
+                    </div>
+                    <div class="form-group">
+                        <label for="country">Pays</label>
+                        <input type="text" id="country" class="form-control" placeholder="Pays">
+                    </div>
+                    <div class="form-group">
+                        <label for="email">Email</label>
+                        <input type="email" id="email" class="form-control" placeholder="contact@email.com">
+                    </div>
+                    <div class="form-group">
+                        <label for="phone">Téléphone</label>
+                        <input type="tel" id="phone" class="form-control" placeholder="+33 1 23 45 67 89">
+                    </div>
+                    <div class="form-group">
+                        <label for="clientCurrency">Devise du client</label>
+                        <select id="clientCurrency" class="form-control">
+                            <option value="EUR">🇪🇺 Euro (€)</option>
+                            <option value="USD">🇺🇸 Dollar US ($)</option>
+                            <option value="XOF">🇨🇫 Franc CFA (FCFA)</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <h2 class="card-title">Articles</h2>
+                    <div class="form-group">
+                        <label>Ajouter depuis la liste des produits</label>
+                        <select id="productSelect" class="form-control" onchange="addProductFromList()">
+                            <option value="">Sélectionner un produit</option>
+                        </select>
+                    </div>
+                    
+                    <div id="itemsContainer">
+                        <div class="item-row">
+                            <input type="text" class="form-control" placeholder="Description">
+                            <input type="number" class="form-control" placeholder="Qté" min="1" value="1">
+                            <input type="number" class="form-control" placeholder="Prix unitaire" min="0" step="0.01">
+                            <select class="form-control" onchange="updateRowCurrency(this)">
+                                <option value="EUR">€</option>
+                                <option value="USD">$</option>
+                                <option value="XOF">FCFA</option>
+                            </select>
+                            <input type="number" class="form-control" placeholder="TVA (%)" min="0" max="100" value="20">
+                            <input type="number" class="form-control" placeholder="Total" readonly>
+                            <div class="item-actions">
+                                <button class="btn btn-primary" onclick="addItem()">+</button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group" style="margin-top: 1rem;">
+                        <label for="documentType">Type de document</label>
+                        <select id="documentType" class="form-control">
+                            <option value="facture">Facture</option>
+                            <option value="devis">Devis</option>
+                            <option value="bon">Bon de livraison</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="documentCurrency">Devise du document</label>
+                        <select id="documentCurrency" class="form-control">
+                            <option value="EUR">🇪🇺 Euro (€)</option>
+                            <option value="USD">🇺🇸 Dollar US ($)</option>
+                            <option value="XOF">🇨🇫 Franc CFA (FCFA)</option>
+                        </select>
+                    </div>
+                    
+                    <button class="btn btn-success" onclick="generatePreview()">Générer l'aperçu</button>
+                </div>
+            </div>
+            
+            <div id="previewSection" class="hidden">
+                <div class="preview-container">
+                    <div class="preview-header">
+                        <h2 class="preview-title" id="previewTitle">Facture</h2>
+                        <p class="preview-subtitle">N° <span id="invoiceNumber">INV-2025-001</span></p>
+                    </div>
+                    
+                    <div class="document-content">
+                        <div class="document-header">
+                            <div class="company-info">
+                                <h2>Votre Entreprise</h2>
+                                <p>123 Rue de l'Innovation</p>
+                                <p>75001 Paris, France</p>
+                                <p>Tél: +33 1 23 45 67 89</p>
+                                <p>Email: contact@votreentreprise.com</p>
+                            </div>
+                            
+                            <div class="client-info">
+                                <h3>Client:</h3>
+                                <p id="previewClientName">Nom du client</p>
+                                <p id="previewAddress">Adresse</p>
+                                <p id="previewCity">Ville</p>
+                                <p id="previewCountry">Pays</p>
+                                <p id="previewEmail">Email</p>
+                                <p id="previewPhone">Téléphone</p>
+                                <div class="client-id" id="previewClientId">ID: CLT-2025-001</div>
+                                <p id="previewClientCurrency">Devise: Euro (€)</p>
+                            </div>
+                        </div>
+                        
+                        <table class="document-table">
+                            <thead>
+                                <tr>
+                                    <th>Description</th>
+                                    <th>Qté</th>
+                                    <th>Prix HT</th>
+                                    <th>Devise</th>
+                                    <th>TVA</th>
+                                    <th>Total HT</th>
+                                    <th>Total TTC</th>
+                                </tr>
+                            </thead>
+                            <tbody id="previewItems">
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <td colspan="5" style="text-align: right;">Total HT:</td>
+                                    <td id="previewTotalHT">0,00 €</td>
+                                    <td></td>
+                                </tr>
+                                <tr>
+                                    <td colspan="5" style="text-align: right;">TVA:</td>
+                                    <td id="previewTotalTVA">0,00 €</td>
+                                    <td></td>
+                                </tr>
+                                <tr class="total-row">
+                                    <td colspan="5" style="text-align: right;">Total TTC:</td>
+                                    <td colspan="2" id="previewTotal">0,00 €</td>
+                                </tr>
+                                <tr>
+                                    <td colspan="5" style="text-align: right;">Devise du document:</td>
+                                    <td colspan="2" id="previewDocumentCurrency">Euro (€)</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                        
+                        <div class="barcode-container">
+                            <svg id="barcode" class="barcode"></svg>
+                        </div>
+                        
+                        <div class="document-footer">
+                            <p>Merci pour votre confiance!</p>
+                        </div>
+                    </div>
+                    
+                    <div class="action-buttons">
+                        <button class="btn btn-primary" onclick="generatePDF()">Télécharger PDF</button>
+                        <button class="btn btn-warning" onclick="saveAsDraft()">Enregistrer comme brouillon</button>
+                        <button class="btn btn-danger" onclick="resetForm()">Nouveau document</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Produits Tab -->
+        <div id="produits" class="tab-content">
+            <div class="card">
+                <h2 class="card-title">Gestion des Produits</h2>
+                <div class="form-group">
+                    <label for="productName">Nom du produit</label>
+                    <input type="text" id="productName" class="form-control" placeholder="Nom du produit">
+                </div>
+                <div class="form-group">
+                    <label for="productPrice">Prix de base (Euro)</label>
+                    <input type="number" id="productPrice" class="form-control" placeholder="Prix en Euro" step="0.01" min="0">
+                </div>
+                <div class="form-group">
+                    <label for="productTVA">Taux TVA (%)</label>
+                    <input type="number" id="productTVA" class="form-control" placeholder="Taux TVA" value="20" min="0" max="100">
+                </div>
+                <div class="form-group">
+                    <label for="productDescription">Description</label>
+                    <input type="text" id="productDescription" class="form-control" placeholder="Description du produit">
+                </div>
+                <button class="btn btn-success" onclick="addProduct()">Ajouter le produit</button>
+            </div>
+            
+            <div class="card" style="margin-top: 2rem;">
+                <h2 class="card-title">Liste des Produits</h2>
+                <div class="search-input">
+                    <input type="text" id="productSearch" class="form-control" placeholder="Rechercher un produit..." oninput="filterProducts()">
+                </div>
+                <div class="product-list" id="productList">
+                    <!-- Products will be loaded here -->
+                </div>
+            </div>
+        </div>
+        
+        <!-- Clients Tab -->
+        <div id="clients" class="tab-content">
+            <div class="card">
+                <h2 class="card-title">Liste des Clients</h2>
+                <div class="table-container">
+                    <table id="clientsTable">
+                        <thead>
+                            <tr>
+                                <th>ID Client</th>
+                                <th>Société</th>
+                                <th>Email</th>
+                                <th>Ville</th>
+                                <th>Pays</th>
+                                <th>Devise</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="clientsTableBody">
+                            <!-- Clients will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Statistiques Tab -->
+        <div id="statistiques" class="tab-content">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-number" id="totalClients">0</div>
+                    <div class="stat-label">Clients</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" id="totalProducts">0</div>
+                    <div class="stat-label">Produits</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" id="totalDocuments">0</div>
+                    <div class="stat-label">Documents</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" id="totalRevenue">0,00 €</div>
+                    <div class="stat-label">Chiffre d'affaires (€)</div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h2 class="card-title">Documents récents</h2>
+                <div class="table-container">
+                    <table id="documentsTable">
+                        <thead>
+                            <tr>
+                                <th>N° Document</th>
+                                <th>Type</th>
+                                <th>Client</th>
+                                <th>Devise</th>
+                                <th>Date</th>
+                                <th>Montant</th>
+                                <th>Statut</th>
+                            </tr>
+                        </thead>
+                        <tbody id="documentsTableBody">
+                            <!-- Documents will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Currency conversion rates (relative to Euro)
+        const CURRENCY_RATES = {
+            EUR: 1,
+            USD: 1.08,
+            XOF: 655.957
+        };
+        
+        const CURRENCY_SYMBOLS = {
+            EUR: '€',
+            USD: '$',
+            XOF: 'FCFA'
+        };
+        
+        const CURRENCY_NAMES = {
+            EUR: 'Euro',
+            USD: 'Dollar US',
+            XOF: 'Franc CFA'
+        };
+        
+        // Store data in localStorage
+        let clients = JSON.parse(localStorage.getItem('clients')) || [];
+        let products = JSON.parse(localStorage.getItem('products')) || [];
+        let documents = JSON.parse(localStorage.getItem('documents')) || [];
+        let drafts = JSON.parse(localStorage.getItem('drafts')) || [];
+        
+        // Initialize data
+        function init() {
+            loadProducts();
+            loadClients();
+            loadDocuments();
+            updateStats();
+        }
+        
+        // Generate unique ID
+        function generateUniqueId(prefix) {
+            const timestamp = Date.now().toString(36);
+            const random = Math.random().toString(36).substr(2, 5);
+            return `${prefix}-${timestamp}${random}`.toUpperCase();
+        }
+        
+        // Tab switching
+        function switchTab(tabId) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // Show selected tab
+            document.getElementById(tabId).classList.add('active');
+            document.querySelector(`.tab-btn[onclick="switchTab('${tabId}')"]`).classList.add('active');
+            
+            // Load data when switching to specific tabs
+            if (tabId === 'statistiques') {
+                updateStats();
+            }
+        }
+        
+        // Format currency
+        function formatCurrency(amount, currency) {
+            if (currency === 'XOF') {
+                return Math.round(amount).toLocaleString('fr-FR') + ' ' + CURRENCY_SYMBOLS[currency];
+            }
+            return amount.toLocaleString('fr-FR', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }) + ' ' + CURRENCY_SYMBOLS[currency];
+        }
+        
+        // Convert amount between currencies
+        function convertCurrency(amount, fromCurrency, toCurrency) {
+            if (fromCurrency === toCurrency) return amount;
+            const amountInEUR = amount / CURRENCY_RATES[fromCurrency];
+            return amountInEUR * CURRENCY_RATES[toCurrency];
+        }
+        
+        // Client management
+        function getOrCreateClientId(companyName, email) {
+            const existingClient = clients.find(client => 
+                client.companyName === companyName && client.email === email
+            );
+            
+            if (existingClient) {
+                return existingClient.id;
+            }
+            
+            const clientCurrency = document.getElementById('clientCurrency').value;
+            const newClientId = generateUniqueId('CLT');
+            const newClient = {
+                id: newClientId,
+                companyName: companyName,
+                email: email,
+                address: document.getElementById('address').value,
+                city: document.getElementById('city').value,
+                country: document.getElementById('country').value,
+                phone: document.getElementById('phone').value,
+                currency: clientCurrency,
+                createdAt: new Date().toISOString()
+            };
+            
+            clients.push(newClient);
+            localStorage.setItem('clients', JSON.stringify(clients));
+            loadClients();
+            
+            return newClientId;
+        }
+        
+        function loadClients() {
+            const tbody = document.getElementById('clientsTableBody');
+            tbody.innerHTML = '';
+            
+            clients.forEach(client => {
+                const currencyFlag = getCurrencyFlag(client.currency);
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${client.id}</td>
+                    <td>${client.companyName}</td>
+                    <td>${client.email}</td>
+                    <td>${client.city}</td>
+                    <td>${client.country}</td>
+                    <td><span class="currency-flag ${currencyFlag}"></span>${CURRENCY_NAMES[client.currency]}</td>
+                    <td>
+                        <button class="btn btn-primary" style="padding: 4px 8px; font-size: 0.75rem;" 
+                                onclick="selectClient('${client.id}')">Sélectionner</button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+        
+        function selectClient(clientId) {
+            const client = clients.find(c => c.id === clientId);
+            if (client) {
+                document.getElementById('companyName').value = client.companyName;
+                document.getElementById('address').value = client.address;
+                document.getElementById('city').value = client.city;
+                document.getElementById('country').value = client.country;
+                document.getElementById('email').value = client.email;
+                document.getElementById('phone').value = client.phone;
+                document.getElementById('clientCurrency').value = client.currency;
+                switchTab('facturation');
+            }
+        }
+        
+        function getCurrencyFlag(currency) {
+            switch(currency) {
+                case 'EUR': return 'euro-flag';
+                case 'USD': return 'dollar-flag';
+                case 'XOF': return 'fcfa-flag';
+                default: return 'euro-flag';
+            }
+        }
+        
+        // Product management
+        function addProduct() {
+            const name = document.getElementById('productName').value;
+            const price = parseFloat(document.getElementById('productPrice').value);
+            const tva = parseFloat(document.getElementById('productTVA').value);
+            const description = document.getElementById('productDescription').value;
+            
+            if (!name || isNaN(price)) {
+                alert('Veuillez remplir tous les champs obligatoires');
+                return;
+            }
+            
+            const newProduct = {
+                id: generateUniqueId('PRD'),
+                name: name,
+                price: price, // Stored in EUR
+                tva: tva || 20,
+                description: description,
+                createdAt: new Date().toISOString()
+            };
+            
+            products.push(newProduct);
+            localStorage.setItem('products', JSON.stringify(products));
+            
+            // Clear form
+            document.getElementById('productName').value = '';
+            document.getElementById('productPrice').value = '';
+            document.getElementById('productTVA').value = '20';
+            document.getElementById('productDescription').value = '';
+            
+            loadProducts();
+        }
+        
+        function loadProducts() {
+            const select = document.getElementById('productSelect');
+            select.innerHTML = '<option value="">Sélectionner un produit</option>';
+            
+            const productList = document.getElementById('productList');
+            productList.innerHTML = '';
+            
+            products.forEach(product => {
+                // Add to select
+                const option = document.createElement('option');
+                option.value = product.id;
+                option.textContent = `${product.name} - ${product.price.toFixed(2)} €`;
+                select.appendChild(option);
+                
+                // Add to list
+                const productDiv = document.createElement('div');
+                productDiv.className = 'product-item';
+                productDiv.innerHTML = `
+                    <div class="product-item-header">
+                        <strong>${product.name}</strong>
+                        <div class="product-actions">
+                            <button class="btn btn-primary" style="padding: 4px 8px; font-size: 0.75rem;" 
+                                    onclick="editProduct('${product.id}')">Modifier</button>
+                            <button class="btn btn-danger" style="padding: 4px 8px; font-size: 0.75rem;" 
+                                    onclick="deleteProduct('${product.id}')">Supprimer</button>
+                        </div>
+                    </div>
+                    <div>Prix de base: ${product.price.toFixed(2)} €</div>
+                    <div>TVA: ${product.tva}%</div>
+                    <div>${product.description || ''}</div>
+                `;
+                productList.appendChild(productDiv);
+            });
+        }
+        
+        function addProductFromList() {
+            const productId = document.getElementById('productSelect').value;
+            if (!productId) return;
+            
+            const product = products.find(p => p.id === productId);
+            if (product) {
+                const container = document.getElementById('itemsContainer');
+                const clientCurrency = document.getElementById('clientCurrency').value;
+                const convertedPrice = convertCurrency(product.price, 'EUR', clientCurrency);
+                
+                const newRow = document.createElement('div');
+                newRow.className = 'item-row';
+                newRow.innerHTML = `
+                    <input type="text" class="form-control" value="${product.name}" readonly>
+                    <input type="number" class="form-control" placeholder="Qté" min="1" value="1">
+                    <input type="number" class="form-control" value="${convertedPrice.toFixed(2)}" step="0.01">
+                    <select class="form-control">
+                        <option value="EUR"${clientCurrency === 'EUR' ? ' selected' : ''}>€</option>
+                        <option value="USD"${clientCurrency === 'USD' ? ' selected' : ''}>$</option>
+                        <option value="XOF"${clientCurrency === 'XOF' ? ' selected' : ''}>FCFA</option>
+                    </select>
+                    <input type="number" class="form-control" value="${product.tva}" readonly>
+                    <input type="number" class="form-control" placeholder="Total" readonly>
+                    <div class="item-actions">
+                        <button class="btn btn-danger" onclick="removeItem(this)">-</button>
+                    </div>
+                `;
+                container.appendChild(newRow);
+                
+                // Add event listener to quantity input
+                const quantityInput = newRow.querySelector('input[type="number"]:nth-child(2)');
+                quantityInput.addEventListener('input', updateRowTotal);
+                
+                // Add event listener to currency select
+                const currencySelect = newRow.querySelector('select');
+                currencySelect.addEventListener('change', function() {
+                    updateRowCurrency(this);
+                });
+                
+                document.getElementById('productSelect').value = '';
+            }
+        }
+        
+        function editProduct(productId) {
+            const product = products.find(p => p.id === productId);
+            if (product) {
+                document.getElementById('productName').value = product.name;
+                document.getElementById('productPrice').value = product.price;
+                document.getElementById('productTVA').value = product.tva;
+                document.getElementById('productDescription').value = product.description;
+                
+                // Remove from products array
+                products = products.filter(p => p.id !== productId);
+                localStorage.setItem('products', JSON.stringify(products));
+                loadProducts();
+            }
+        }
+        
+        function deleteProduct(productId) {
+            if (confirm('Êtes-vous sûr de vouloir supprimer ce produit ?')) {
+                products = products.filter(p => p.id !== productId);
+                localStorage.setItem('products', JSON.stringify(products));
+                loadProducts();
+            }
+        }
+        
+        function filterProducts() {
+            const searchTerm = document.getElementById('productSearch').value.toLowerCase();
+            const productItems = document.querySelectorAll('.product-item');
+            
+            productItems.forEach(item => {
+                const text = item.textContent.toLowerCase();
+                if (text.includes(searchTerm)) {
+                    item.style.display = 'block';
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+        }
+        
+        // Document management
+        function loadDocuments() {
+            const tbody = document.getElementById('documentsTableBody');
+            tbody.innerHTML = '';
+            
+            // Sort documents by date (newest first)
+            const sortedDocuments = [...documents].sort((a, b) => 
+                new Date(b.createdAt) - new Date(a.createdAt)
+            );
+            
+            sortedDocuments.slice(0, 10).forEach(doc => {
+                const row = document.createElement('tr');
+                const date = new Date(doc.createdAt);
+                const formattedDate = date.toLocaleDateString('fr-FR');
+                const statusClass = doc.status === 'paid' ? 'status-paid' : 
+                                   doc.status === 'pending' ? 'status-pending' : 'status-draft';
+                const statusText = doc.status === 'paid' ? 'Payé' : 
+                                  doc.status === 'pending' ? 'En attente' : 'Brouillon';
+                const currencyFlag = getCurrencyFlag(doc.currency);
+                
+                row.innerHTML = `
+                    <td>${doc.id}</td>
+                    <td>${doc.type === 'facture' ? 'Facture' : doc.type === 'devis' ? 'Devis' : 'Bon livraison'}</td>
+                    <td>${doc.companyName}</td>
+                    <td><span class="currency-flag ${currencyFlag}"></span>${CURRENCY_NAMES[doc.currency]}</td>
+                    <td>${formattedDate}</td>
+                    <td>${formatCurrency(doc.total, doc.currency)}</td>
+                    <td><span class="status-badge ${statusClass}">${statusText}</span></td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+        
+        function updateStats() {
+            document.getElementById('totalClients').textContent = clients.length;
+            document.getElementById('totalProducts').textContent = products.length;
+            document.getElementById('totalDocuments').textContent = documents.length;
+            
+            // Calculate total revenue in EUR
+            const totalRevenueEUR = documents
+                .filter(doc => doc.status === 'paid')
+                .reduce((sum, doc) => {
+                    const amountInEUR = doc.total / CURRENCY_RATES[doc.currency];
+                    return sum + amountInEUR;
+                }, 0);
+            document.getElementById('totalRevenue').textContent = totalRevenueEUR.toFixed(2) + ' €';
+        }
+        
+        // Facturation functions
+        function addItem() {
+            const container = document.getElementById('itemsContainer');
+            const newRow = document.createElement('div');
+            newRow.className = 'item-row';
+            newRow.innerHTML = `
+                <input type="text" class="form-control" placeholder="Description">
+                <input type="number" class="form-control" placeholder="Qté" min="1" value="1">
+                <input type="number" class="form-control" placeholder="Prix unitaire" min="0" step="0.01">
+                <select class="form-control">
+                    <option value="EUR">€</option>
+                    <option value="USD">$</option>
+                    <option value="XOF">FCFA</option>
+                </select>
+                <input type="number" class="form-control" placeholder="TVA (%)" min="0" max="100" value="20">
+                <input type="number" class="form-control" placeholder="Total" readonly>
+                <div class="item-actions">
+                    <button class="btn btn-danger" onclick="removeItem(this)">-</button>
+                </div>
+            `;
+            container.appendChild(newRow);
+            
+            // Add event listeners to new inputs
+            const inputs = newRow.querySelectorAll('input');
+            const currencySelect = newRow.querySelector('select');
+            inputs[1].addEventListener('input', updateRowTotal);
+            inputs[2].addEventListener('input', updateRowTotal);
+            inputs[4].addEventListener('input', updateRowTotal);
+            currencySelect.addEventListener('change', function() {
+                updateRowCurrency(this);
+            });
+        }
+        
+        function removeItem(button) {
+            const row = button.closest('.item-row');
+            row.remove();
+        }
+        
+        function updateRowCurrency(selectElement) {
+            const row = selectElement.closest('.item-row');
+            updateRowTotal.call(row.querySelector('input[type="number"]:nth-child(2)'));
+        }
+        
+        function updateRowTotal() {
+            const row = this.closest('.item-row');
+            const quantity = parseFloat(row.querySelector('input[type="number"]:nth-child(2)').value) || 0;
+            const price = parseFloat(row.querySelector('input[type="number"]:nth-child(3)').value) || 0;
+            const currency = row.querySelector('select').value;
+            const tva = parseFloat(row.querySelector('input[type="number"]:nth-child(5)').value) || 0;
+            const totalHT = quantity * price;
+            const totalTTC = totalHT * (1 + tva / 100);
+            row.querySelector('input[type="number"]:nth-child(6)').value = totalTTC.toFixed(2);
+        }
+        
+        function generatePreview() {
+            // Get client info
+            const companyName = document.getElementById('companyName').value || 'Nom du client';
+            const address = document.getElementById('address').value || 'Adresse';
+            const city = document.getElementById('city').value || 'Ville';
+            const country = document.getElementById('country').value || 'Pays';
+            const email = document.getElementById('email').value || 'Email';
+            const phone = document.getElementById('phone').value || 'Téléphone';
+            const clientCurrency = document.getElementById('clientCurrency').value;
+            
+            // Get or create client ID
+            const clientId = getOrCreateClientId(companyName, email);
+            
+            // Update preview client info
+            document.getElementById('previewClientName').textContent = companyName;
+            document.getElementById('previewAddress').textContent = address;
+            document.getElementById('previewCity').textContent = city;
+            document.getElementById('previewCountry').textContent = country;
+            document.getElementById('previewEmail').textContent = email;
+            document.getElementById('previewPhone').textContent = phone;
+            document.getElementById('previewClientId').textContent = `ID: ${clientId}`;
+            document.getElementById('previewClientCurrency').textContent = `Devise: ${CURRENCY_NAMES[clientCurrency]} (${CURRENCY_SYMBOLS[clientCurrency]})`;
+            
+            // Get document type and currency
+            const documentType = document.getElementById('documentType').value;
+            const documentCurrency = document.getElementById('documentCurrency').value;
+            let title = '';
+            let docPrefix = '';
+            
+            switch(documentType) {
+                case 'facture':
+                    title = 'Facture';
+                    docPrefix = 'INV';
+                    break;
+                case 'devis':
+                    title = 'Devis';
+                    docPrefix = 'QUOTE';
+                    break;
+                case 'bon':
+                    title = 'Bon de livraison';
+                    docPrefix = 'DEL';
+                    break;
+            }
+            
+            const fullDocumentId = `${docPrefix}-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`;
+            document.getElementById('previewTitle').textContent = title;
+            document.getElementById('invoiceNumber').textContent = fullDocumentId;
+            document.getElementById('previewDocumentCurrency').textContent = `${CURRENCY_NAMES[documentCurrency]} (${CURRENCY_SYMBOLS[documentCurrency]})`;
+            
+            // Get items and calculate totals
+            const items = document.querySelectorAll('.item-row');
+            const previewItems = document.getElementById('previewItems');
+            previewItems.innerHTML = '';
+            
+            let totalHT = 0;
+            let totalTVA = 0;
+            let totalTTC = 0;
+            
+            items.forEach(item => {
+                const description = item.querySelector('input[type="text"]').value || 'Description';
+                const quantity = parseFloat(item.querySelector('input[type="number"]:nth-child(2)').value) || 0;
+                const price = parseFloat(item.querySelector('input[type="number"]:nth-child(3)').value) || 0;
+                const itemCurrency = item.querySelector('select').value;
+                const tvaRate = parseFloat(item.querySelector('input[type="number"]:nth-child(5)').value) || 0;
+                const lineTotalHT = quantity * price;
+                const lineTVA = lineTotalHT * (tvaRate / 100);
+                const lineTotalTTC = lineTotalHT + lineTVA;
+                
+                // Convert to document currency if different
+                const convertedTotalHT = convertCurrency(lineTotalHT, itemCurrency, documentCurrency);
+                const convertedTVA = convertCurrency(lineTVA, itemCurrency, documentCurrency);
+                const convertedTotalTTC = convertCurrency(lineTotalTTC, itemCurrency, documentCurrency);
+                
+                totalHT += convertedTotalHT;
+                totalTVA += convertedTVA;
+                totalTTC += convertedTotalTTC;
+                
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${description}</td>
+                    <td>${quantity}</td>
+                    <td>${formatCurrency(convertedTotalHT / quantity, documentCurrency)}</td>
+                    <td>${CURRENCY_SYMBOLS[itemCurrency]}</td>
+                    <td>${tvaRate}%</td>
+                    <td>${formatCurrency(convertedTotalHT, documentCurrency)}</td>
+                    <td>${formatCurrency(convertedTotalTTC, documentCurrency)}</td>
+                `;
+                previewItems.appendChild(row);
+            });
+            
+            document.getElementById('previewTotalHT').textContent = formatCurrency(totalHT, documentCurrency);
+            document.getElementById('previewTotalTVA').textContent = formatCurrency(totalTVA, documentCurrency);
+            document.getElementById('previewTotal').textContent = formatCurrency(totalTTC, documentCurrency);
+            
+            // Store document info
+            const documentData = {
+                id: fullDocumentId,
+                type: documentType,
+                clientId: clientId,
+                companyName: companyName,
+                currency: documentCurrency,
+                total: totalTTC,
+                status: 'draft',
+                createdAt: new Date().toISOString()
+            };
+            
+            // Generate barcode
+            JsBarcode("#barcode", fullDocumentId, {
+                format: "CODE128",
+                displayValue: true,
+                fontSize: 16,
+                textAlign: "center",
+                height: 50,
+                lineColor: "#000",
+                width: 2
+            });
+            
+            // Show preview
+            document.getElementById('previewSection').classList.remove('hidden');
+            document.getElementById('previewSection').scrollIntoView({ behavior: 'smooth' });
+        }
+        
+        function saveAsDraft() {
+            alert('Document enregistré comme brouillon!');
+        }
+        
+        // PDF generation
+        const { jsPDF } = window.jspdf;
+        
+        function generatePDF() {
+            const element = document.querySelector('.document-content');
+            
+            html2canvas(element).then(canvas => {
+                const imgData = canvas.toDataURL('image/png');
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                const imgWidth = 210;
+                const pageHeight = 295;
+                const imgHeight = (canvas.height * imgWidth) / canvas.width;
+                let heightLeft = imgHeight;
+                let position = 0;
+                
+                pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+                heightLeft -= pageHeight;
+                
+                while (heightLeft >= 0) {
+                    position = heightLeft - imgHeight;
+                    pdf.addPage();
+                    pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+                    heightLeft -= pageHeight;
+                }
+                
+                const docType = document.getElementById('documentType').value;
+                let filename = '';
+                switch(docType) {
+                    case 'facture': filename = 'facture.pdf'; break;
+                    case 'devis': filename = 'devis.pdf'; break;
+                    case 'bon': filename = 'bon_livraison.pdf'; break;
+                }
+                
+                pdf.save(filename);
+                
+                // Mark document as generated
+                const documentId = document.getElementById('invoiceNumber').textContent;
+                const docIndex = documents.findIndex(d => d.id === documentId);
+                if (docIndex !== -1) {
+                    documents[docIndex].status = 'pending';
+                } else {
+                    // Add new document
+                    const documentCurrency = document.getElementById('documentCurrency').value;
+                    const totalAmount = parseFloat(document.getElementById('previewTotal').textContent.split(' ')[0].replace(',', '.'));
+                    const newDoc = {
+                        id: documentId,
+                        type: docType,
+                        clientId: document.getElementById('previewClientId').textContent.replace('ID: ', ''),
+                        companyName: document.getElementById('previewClientName').textContent,
+                        currency: documentCurrency,
+                        total: totalAmount,
+                        status: 'pending',
+                        createdAt: new Date().toISOString()
+                    };
+                    documents.push(newDoc);
+                }
+                localStorage.setItem('documents', JSON.stringify(documents));
+                loadDocuments();
+                updateStats();
+            });
+        }
+        
+        function resetForm() {
+            // Reset client form
+            document.getElementById('companyName').value = '';
+            document.getElementById('address').value = '';
+            document.getElementById('city').value = '';
+            document.getElementById('country').value = '';
+            document.getElementById('email').value = '';
+            document.getElementById('phone').value = '';
+            document.getElementById('clientCurrency').value = 'EUR';
+            document.getElementById('documentType').value = 'facture';
+            document.getElementById('documentCurrency').value = 'EUR';
+            
+            // Reset items
+            const container = document.getElementById('itemsContainer');
+            container.innerHTML = `
+                <div class="item-row">
+                    <input type="text" class="form-control" placeholder="Description">
+                    <input type="number" class="form-control" placeholder="Qté" min="1" value="1">
+                    <input type="number" class="form-control" placeholder="Prix unitaire" min="0" step="0.01">
+                    <select class="form-control">
+                        <option value="EUR">€</option>
+                        <option value="USD">$</option>
+                        <option value="XOF">FCFA</option>
+                    </select>
+                    <input type="number" class="form-control" placeholder="TVA (%)" min="0" max="100" value="20">
+                    <input type="number" class="form-control" placeholder="Total" readonly>
+                    <div class="item-actions">
+                        <button class="btn btn-primary" onclick="addItem()">+</button>
+                    </div>
+                </div>
+            `;
+            
+            // Hide preview
+            document.getElementById('previewSection').classList.add('hidden');
+            
+            // Add event listeners to the first row
+            const firstRow = container.querySelector('.item-row');
+            const quantityInput = firstRow.querySelector('input[type="number"]:nth-child(2)');
+            const priceInput = firstRow.querySelector('input[type="number"]:nth-child(3)');
+            const tvaInput = firstRow.querySelector('input[type="number"]:nth-child(5)');
+            const currencySelect = firstRow.querySelector('select');
+            
+            quantityInput.addEventListener('input', updateRowTotal);
+            priceInput.addEventListener('input', updateRowTotal);
+            tvaInput.addEventListener('input', updateRowTotal);
+            currencySelect.addEventListener('change', function() {
+                updateRowCurrency(this);
+            });
+        }
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            init();
+            
+            // Add event listeners to the first row
+            const container = document.getElementById('itemsContainer');
+            const quantityInput = container.querySelector('input[type="number"]:nth-child(2)');
+            const priceInput = container.querySelector('input[type="number"]:nth-child(3)');
+            const tvaInput = container.querySelector('input[type="number"]:nth-child(5)');
+            const currencySelect = container.querySelector('select');
+            
+            quantityInput.addEventListener('input', updateRowTotal);
+            priceInput.addEventListener('input', updateRowTotal);
+            tvaInput.addEventListener('input', updateRowTotal);
+            currencySelect.addEventListener('change', function() {
+                updateRowCurrency(this);
+            });
+        });
+    </script>
+</body>
+</html>
+
